@@ -57,6 +57,7 @@ textarea.field{padding:12px 14px;line-height:1.4;resize:none;font-size:17px;tab-
 .badge.key{background:var(--am);color:var(--bg);border-color:var(--am)}
 #top .r{display:flex;gap:6px;flex:none}
 #top .btn{padding:0 12px}
+#more{flex:none;display:flex;justify-content:flex-end;gap:6px;padding:8px 20px;border-bottom:1px solid var(--line)}
 #song{flex:1;overflow-y:auto;padding:18px 24px 45vh;min-height:0;-webkit-overflow-scrolling:touch}
 .cue{font-size:calc(18px*var(--s));background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:18px;white-space:pre-wrap}
 .sh{display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;margin:10px 0 8px}
@@ -94,7 +95,7 @@ textarea.field{padding:12px 14px;line-height:1.4;resize:none;font-size:17px;tab-
 <input id="file" type="file" accept="application/json,.json" hidden>
 <script>
 'use strict';
-const VERSION='1.4';
+const VERSION='1.5';
 const KEY='gigapp.v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -176,7 +177,7 @@ function seed(){
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.songs&&d.sets){d.ui=Object.assign({view:'all',cur:null,scale:1},d.ui);return d}}catch(e){}return seed()}
 let db=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast("Couldn't save - storage is full or blocked")}}
-const st={editing:null,setEdit:false,adding:false,q:'',scroll:false,armed:null,draftSet:null};
+const st={editing:null,setEdit:false,adding:false,q:'',scroll:false,armed:null,draftSet:null,more:false};
 const curSet=()=>db.sets.find(s=>s.id===db.ui.view);
 const sorted=()=>Object.values(db.songs).sort((a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:'base'}));
 function ids(){const s=curSet();if(s)return s.ids.filter(i=>db.songs[i]);return sorted().map(x=>x.id)}
@@ -255,13 +256,13 @@ ${st.editing==='new'?'':`<div>${conf('delsong','Delete this song','Tap again to 
   const tr=s.tr||0;
   m.innerHTML=`<div id="top"><div class="l"><h1>${esc(s.title)}</h1>${shownKey(s)?`<span class="badge key">Key ${esc(shownKey(s))}</span>`:''}${s.bpm?`<span class="badge">${esc(s.bpm)} bpm</span>`:''}</div>
 <div class="r">${st.scroll?`<button class="btn" data-act="slower" aria-label="Scroll slower">Slower</button><button class="btn" data-act="faster" aria-label="Scroll faster">Faster</button>`:''}<button class="btn ${st.scroll?'on':''}" data-act="scroll">Scroll</button>
-${st.scroll?'':`<button class="btn" data-act="smaller" aria-label="Smaller text">A-</button><button class="btn" data-act="bigger" aria-label="Bigger text">A+</button><button class="btn" data-act="trdown" aria-label="Transpose down">Key -</button>${tr?`<button class="btn on" data-act="trzero" aria-label="Back to original key">${tr>0?'+':''}${tr}</button>`:''}<button class="btn" data-act="trup" aria-label="Transpose up">Key +</button><button class="btn" data-act="edit">Edit</button>`}</div></div>
+<button class="btn ${st.more?'on':''}" data-act="more" aria-label="More controls">More</button></div></div>${st.more&&!st.scroll?`<div id="more"><button class="btn" data-act="smaller" aria-label="Smaller text">A-</button><button class="btn" data-act="bigger" aria-label="Bigger text">A+</button><button class="btn" data-act="trdown" aria-label="Transpose down">Key -</button>${tr?`<button class="btn on" data-act="trzero" aria-label="Back to original key">${tr>0?'+':''}${tr}</button>`:''}<button class="btn" data-act="trup" aria-label="Transpose up">Key +</button><button class="btn" data-act="edit">Edit</button></div>`:''}
 <div id="song">${songHTML(s)}</div>`;
   if(top)$('#song').scrollTop=top;
 }
 function render(keep){renderTabs();renderList();renderMain(keep)}
 
-function open(id){if(!db.songs[id])return;stopScroll();st.editing=null;db.ui.cur=id;save();render();const r=document.querySelector('.row.on');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'})}
+function open(id){if(!db.songs[id])return;stopScroll();st.editing=null;st.more=false;db.ui.cur=id;save();render();const r=document.querySelector('.row.on');if(r&&r.scrollIntoView)r.scrollIntoView({block:'nearest'})}
 function step(d){const L=ids(),i=L.indexOf(db.ui.cur);const n=i<0?(d>0?L[0]:null):L[i+d];if(n)open(n)}
 function armed(el){const k=el.dataset.arm;if(!k)return true;if(st.armed===k){st.armed=null;return true}
   st.armed=k;clearTimeout(armed.t);armed.t=setTimeout(()=>{st.armed=null;render(true)},3000);render(true);return false}
@@ -289,6 +290,7 @@ const A={
     st.editing=null;save();render();toast('Saved');
   },
   delsong(){const id=st.editing;delete db.songs[id];db.sets.forEach(s=>s.ids=s.ids.filter(i=>i!==id));if(db.ui.cur===id)db.ui.cur=null;st.editing=null;save();render();toast('Song deleted')},
+  more(){st.more=!st.more;renderMain(true)},
   bigger(){db.ui.scale=Math.min(1.8,Math.round((db.ui.scale+.1)*10)/10);save();renderMain(true)},
   smaller(){db.ui.scale=Math.max(.6,Math.round((db.ui.scale-.1)*10)/10);save();renderMain(true)},
   trup(){tr(1)},trdown(){tr(-1)},trzero(){const s=db.songs[db.ui.cur];s.tr=0;save();render(true)},
